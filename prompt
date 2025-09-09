@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>스마트 프롬프트 재작성기</title>
+  <style>
+    :root{
+      --bg:#0b1020; --card:#111734; --ink:#e8eaf7; --muted:#9aa3b2; --accent:#6ea8fe; --accent2:#7ef0d4; --bad:#ff6b6b;
+      --radius:16px; --space:12px; --space2:20px; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box} html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif, -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Apple SD Gothic Neo, Noto Sans KR, "맑은 고딕", Arial, "Apple Color Emoji","Segoe UI Emoji"; background:linear-gradient(180deg, #0b1020, #0b1020 60%, #0d1430); color:var(--ink)}
+    .wrap{max-width:1100px;margin:40px auto;padding:0 16px}
+    .title{display:flex;gap:10px;align-items:center;margin-bottom:12px}
+    .title h1{font-size:28px;margin:0}
+    .title .tag{font-size:12px;color:var(--bg);background:linear-gradient(135deg,var(--accent),var(--accent2));padding:6px 10px;border-radius:999px;font-weight:700}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.06);box-shadow:var(--shadow);padding:16px;border-radius:var(--radius)}
+    .card h2{font-size:16px;margin:0 0 10px;color:#cfd7ff}
+    label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+    input[type="text"], textarea, select{width:100%;background:#0c132b;border:1px solid rgba(255,255,255,.09);color:var(--ink);padding:12px;border-radius:12px;outline:none}
+    textarea{min-height:88px;resize:vertical}
+    .row{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+    .muted{color:var(--muted);font-size:12px}
+    .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+    button{background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;color:#061026;font-weight:800;padding:12px 14px;border-radius:12px;cursor:pointer}
+    .ghost{background:transparent;border:1px solid rgba(255,255,255,.15);color:var(--ink)}
+    .danger{background:linear-gradient(135deg,#ff9aa2,#ff6b6b);color:#3a0505}
+    .output{white-space:pre-wrap; line-height:1.55; font-size:14px}
+    .pill{display:inline-flex;align-items:center;gap:6px;border:1px dashed rgba(255,255,255,.18);padding:6px 10px;border-radius:999px;font-size:12px;color:var(--muted)}
+    .footer{margin:18px 0;color:var(--muted);font-size:12px}
+    .hl{color:#b4c7ff}
+    .split{display:flex;gap:16px;align-items:center;justify-content:space-between}
+    .switch{display:inline-flex;gap:8px;align-items:center}
+    .switch input{scale:1.1}
+    .small{font-size:12px}
+    .kbd{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background:#0a0f22; border:1px solid rgba(255,255,255,.1); padding:2px 6px; border-radius:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">
+      <h1>🧠 스마트 프롬프트 재작성기</h1>
+      <span class="tag">Role → Needs → Style → Context → Output → Extra → Refine</span>
+    </div>
+    <p class="muted">사용자가 입력한 초안을 "똑똑한 프롬프트"로 변환합니다. 깃허브/VS Code에서 <span class="kbd">index.html</span>로 저장 후 브라우저에서 실행하세요.</p>
+
+    <div class="grid">
+      <!-- 좌측: 입력 -->
+      <section class="card">
+        <h2>1) 사용자 입력</h2>
+        <label>원본 프롬프트</label>
+        <textarea id="raw" placeholder="예: 블로그 글 초안 좀 써 줘."></textarea>
+
+        <div class="row">
+          <div>
+            <label>역할(Role)</label>
+            <input id="role" type="text" placeholder="예: 마케팅 컨설턴트" />
+          </div>
+          <div>
+            <label>목표/요청(Needs)</label>
+            <input id="needs" type="text" placeholder="예: 제품 런칭 블로그 글 작성" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div>
+            <label>스타일·톤</label>
+            <input id="style" type="text" placeholder="예: 간결하고 설득적, 고등학생 수준" />
+          </div>
+          <div>
+            <label>출력 형식(Output)</label>
+            <input id="output" type="text" placeholder="예: 블로그 글(제목+소제목+요약)" />
+          </div>
+        </div>
+
+        <label>맥락/키워드/배경(Context)</label>
+        <textarea id="context" placeholder="예: 대상 독자, 브랜드 톤, 핵심 키워드, 참고 링크 등"></textarea>
+
+        <div class="row3">
+          <div>
+            <label>제약/분량</label>
+            <input id="constraints" type="text" placeholder="예: 1200~1500자, 불릿 5개" />
+          </div>
+          <div>
+            <label>대상 독자</label>
+            <input id="audience" type="text" placeholder="예: 환경에 관심 많은 10대" />
+          </div>
+          <div>
+            <label>언어(Language)</label>
+            <select id="lang">
+              <option value="ko" selected>한국어</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+
+        <label>예시/데모(Few-shot, 선택)</label>
+        <textarea id="examples" placeholder="예: 이런 형식으로 써 줘 → [제목] ... [요약] ..."></textarea>
+
+        <div class="split">
+          <div class="switch small">
+            <input type="checkbox" id="askqs" checked>
+            <label for="askqs">필요 시 먼저 <strong>명확화 질문</strong> 3개 이내 요청 포함</label>
+          </div>
+          <div class="switch small">
+            <input type="checkbox" id="checklist" checked>
+            <label for="checklist">마지막에 <strong>체크리스트</strong> 포함</label>
+          </div>
+        </div>
+
+        <label>추가 요청(한 문장)</label>
+        <input id="extra" type="text" placeholder="예: 표로도 함께 제공해 줘." />
+
+        <div class="actions">
+          <button id="gen">스마트 프롬프트 생성</button>
+          <button id="copy" class="ghost">복사</button>
+          <button id="download" class="ghost">.txt로 저장</button>
+          <button id="export" class="ghost">설정 내보내기(JSON)</button>
+          <button id="import" class="ghost">설정 불러오기(JSON)</button>
+          <button id="reset" class="danger">초기화</button>
+        </div>
+      </section>
+
+      <!-- 우측: 출력 -->
+      <section class="card">
+        <h2>2) 재작성 결과</h2>
+        <div class="pill">아래 프롬프트를 그대로 복사해 GPT에 붙여 넣으세요.</div>
+        <pre id="out" class="output" style="margin-top:12px;">(여기에 결과가 표시됩니다)</pre>
+      </section>
+    </div>
+
+    <div class="footer">
+      <span class="muted">Made for GitHub & VS Code • MIT License • 디자인 가이드: Role → Needs → Style → Context → Output → Extra → Refine</span>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id)=>document.getElementById(id);
+
+    // 기본 템플릿 생성기
+    function buildPrompt({raw, role, needs, style, output, context, constraints, audience, lang, examples, askqs, checklist, extra}){
+      const L = (ko,en)=> lang==='en'? en: ko;
+      const parts = [];
+
+      if(role || needs){
+        parts.push(L(
+`당신은 지금부터 <${role||'전문가'}> 역할입니다.
+목표: ${needs||raw||'사용자 요청을 높은 품질로 수행하십시오.'}`,
+`You are now acting as a <${role||'specialist'}>.
+Goal: ${needs||raw||'Deliver a high-quality response to the user request.'}`));
+      }
+
+      if(context){
+        parts.push(L(`맥락/배경:
+${context}`, `Context/background:\n${context}`));
+      }
+
+      const styleLine = [style?L(`스타일·톤: ${style}`,`Style & tone: ${style}`):null,
+                         output?L(`출력 형식: ${output}`,`Output format: ${output}`):null,
+                         constraints?L(`제약/분량: ${constraints}`,`Constraints/length: ${constraints}`):null,
+                         audience?L(`대상 독자: ${audience}`,`Target audience: ${audience}`):null]
+                        .filter(Boolean).join('\n');
+      if(styleLine) parts.push(styleLine);
+
+      if(examples){
+        parts.push(L(`예시/데모(가능하면 유사 형식 준수):\n${examples}`,
+                     `Examples/demos (follow similar format if possible):\n${examples}`));
+      }
+
+      parts.push(L(
+`요구사항:
+- 먼저 요구를 이해했는지 1문장으로 요약하세요.
+- ${askqs? '필요 시 답변 전, 불확실한 핵심만 1~3개의 명확화 질문으로 물어보세요.':''}
+- 답변은 구조화하고, 단계·항목·표 등을 적절히 사용하세요.
+- 가능하면 검증 기준(체크리스트)을 함께 제시하세요.
+- 지나친 추측은 피하고 출처 또는 가정은 명확히 표시하세요.`,
+`Requirements:\n- Start with a one-sentence understanding summary.\n- ${askqs? 'If needed, ask up to 1–3 clarifying questions *before* answering.':''}\n- Structure the output; use steps, bullets, and tables when helpful.\n- Provide evaluation criteria (checklist) when appropriate.\n- Avoid unwarranted speculation; note assumptions and sources.`));
+
+      if(extra){
+        parts.push(L(`추가 요청: ${extra}`, `Extra request: ${extra}`));
+      }
+
+      if(checklist){
+        parts.push(L(
+`검수 체크리스트(모델 내부용):
+- [ ] 역할·목표·대상 독자 반영 여부
+- [ ] 요구 형식(출력 구조/분량/표) 준수
+- [ ] 핵심 키워드 포함 및 오탈자 최소화
+- [ ] 가정/제한/다음 단계 명시`,
+`Quality checklist (for the model):\n- [ ] Role/goal/audience reflected\n- [ ] Output structure/length/tables as requested\n- [ ] Key terms included; minimal typos\n- [ ] Assumptions/limits/next steps stated`));
+      }
+
+      // 원문을 부록으로 보관
+      if(raw){
+        parts.push(L(`---\n[참고] 사용자 원문:\n${raw}`,`---\n[Ref] User original prompt:\n${raw}`));
+      }
+
+      return parts.join('\n\n');
+    }
+
+    function generate(){
+      const data = {
+        raw: $("raw").value.trim(),
+        role: $("role").value.trim(),
+        needs: $("needs").value.trim(),
+        style: $("style").value.trim(),
+        output: $("output").value.trim(),
+        context: $("context").value.trim(),
+        constraints: $("constraints").value.trim(),
+        audience: $("audience").value.trim(),
+        lang: $("lang").value,
+        examples: $("examples").value.trim(),
+        askqs: $("askqs").checked,
+        checklist: $("checklist").checked,
+        extra: $("extra").value.trim(),
+      };
+      const smart = buildPrompt(data);
+      $("out").textContent = smart || '(입력값을 채운 뒤 생성 버튼을 눌러 주세요)';
+      localStorage.setItem('smartprompt:settings', JSON.stringify(data));
+    }
+
+    function copyOut(){
+      const text = $("out").textContent;
+      if(!text || text.startsWith('(입력')) return;
+      navigator.clipboard.writeText(text).then(()=>{
+        toast('복사되었습니다.');
+      });
+    }
+
+    function downloadTxt(){
+      const text = $("out").textContent;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], {type:'text/plain'}));
+      a.download = 'smart-prompt.txt';
+      a.click();
+    }
+
+    function exportJson(){
+      const payload = {
+        version:'1.0.0',
+        savedAt: new Date().toISOString(),
+        data: {
+          raw: $("raw").value, role: $("role").value, needs: $("needs").value,
+          style: $("style").value, output: $("output").value, context: $("context").value,
+          constraints: $("constraints").value, audience: $("audience").value,
+          lang: $("lang").value, examples: $("examples").value,
+          askqs: $("askqs").checked, checklist: $("checklist").checked,
+          extra: $("extra").value
+        }
+      };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], {type:'application/json'}));
+      a.download = 'smart-prompt-settings.json';
+      a.click();
+    }
+
+    function importJson(){
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/json';
+      input.onchange = (e)=>{
+        const file = e.target.files[0]; if(!file) return;
+        const reader = new FileReader();
+        reader.onload = ()=>{
+          try{
+            const json = JSON.parse(reader.result);
+            const d = json.data || json;
+            [
+              ['raw','raw'], ['role','role'], ['needs','needs'], ['style','style'], ['output','output'],
+              ['context','context'], ['constraints','constraints'], ['audience','audience'], ['lang','lang'],
+              ['examples','examples'], ['askqs','askqs'], ['checklist','checklist'], ['extra','extra']
+            ].forEach(([key,id])=>{
+              const el = $(id);
+              if(el == null || d[key] == null) return;
+              if(el.type === 'checkbox') el.checked = !!d[key];
+              else if(el.tagName === 'SELECT') el.value = d[key];
+              else el.value = d[key];
+            });
+            toast('설정을 불러왔습니다.');
+            generate();
+          }catch(err){
+            toast('JSON 형식이 올바르지 않습니다.', true);
+          }
+        };
+        reader.readAsText(file);
+      };
+      input.click();
+    }
+
+    function toast(msg, bad=false){
+      const t = document.createElement('div');
+      t.textContent = msg;
+      t.style.position='fixed'; t.style.bottom='20px'; t.style.right='20px';
+      t.style.background = bad? 'linear-gradient(135deg,#ff9aa2,#ff6b6b)':'linear-gradient(135deg,var(--accent),var(--accent2))';
+      t.style.color = bad? '#3a0505':'#061026'; t.style.padding='10px 14px'; t.style.borderRadius='12px';
+      t.style.boxShadow='var(--shadow)'; t.style.fontWeight='800';
+      document.body.appendChild(t);
+      setTimeout(()=> t.remove(), 1600);
+    }
+
+    // 이벤트 바인딩
+    $("gen").addEventListener('click', generate);
+    $("copy").addEventListener('click', copyOut);
+    $("download").addEventListener('click', downloadTxt);
+    $("export").addEventListener('click', exportJson);
+    $("import").addEventListener('click', importJson);
+    $("reset").addEventListener('click', ()=>{ localStorage.removeItem('smartprompt:settings'); location.reload(); });
+
+    // 자동 저장 불러오기
+    (function(){
+      const saved = localStorage.getItem('smartprompt:settings');
+      if(!saved) return;
+      try{
+        const d = JSON.parse(saved);
+        Object.entries(d).forEach(([k,v])=>{
+          const el = $(k); if(!el) return;
+          if(el.type === 'checkbox') el.checked = !!v; else if(el.tagName==='SELECT') el.value=v; else el.value = v;
+        });
+        generate();
+      }catch(e){}
+    })();
+  </script>
+</body>
+</html>
